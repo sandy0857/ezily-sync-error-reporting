@@ -94,6 +94,16 @@
     }
     .radio-option input { display: none; }
 
+    /* Expected-time options: two per row, label on two lines (中文 / English) */
+    .radio-group.timeline .radio-option {
+      flex: 1 1 calc(50% - 5px);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    .radio-option .opt-en { font-size: 12px; color: #9ca3af; }
+    .radio-option:has(input:checked) .opt-en { color: #8b5cf6; }
+
     .submit-btn {
       width: 100%;
       padding: 13px;
@@ -126,6 +136,24 @@
     }
     .success h3 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
     .success p { font-size: 14px; color: #6b7280; }
+
+    .case-id-box {
+      margin: 20px auto 16px;
+      padding: 14px 16px;
+      background: #f5f3ff;
+      border: 1.5px dashed #c4b5fd;
+      border-radius: 10px;
+      max-width: 340px;
+    }
+    .case-id-box .case-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+    .case-id-box .case-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px; font-weight: 700; color: #7c3aed;
+      letter-spacing: 1px;
+      user-select: all;
+    }
+    .case-id-box .case-note { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.5; }
+
     .reset-btn {
       margin-top: 20px;
       background: none;
@@ -230,6 +258,34 @@
       <textarea id="description" placeholder="選填：如有其他補充說明請填寫&#10;Optional: any additional context" style="min-height:80px;"></textarea>
     </div>
 
+    <!-- 7. Expected time (NEW). Values must match the Google Form options exactly. -->
+    <div class="field">
+      <label>希望何時解決？ <span class="en">| When do you need this solved?</span><span class="required">*</span></label>
+      <div class="radio-group timeline">
+        <label class="radio-option">
+          <input type="radio" name="timeline" value="今天（影響出貨或平台有期限） | Today" />
+          今天（影響出貨或平台有期限）
+          <span class="opt-en">Today</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="timeline" value="1–2 個工作天內 | Within 1–2 business days" />
+          1–2 個工作天內
+          <span class="opt-en">Within 1–2 business days</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="timeline" value="本週內 | This week" />
+          本週內
+          <span class="opt-en">This week</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="timeline" value="不急 | No rush" />
+          不急
+          <span class="opt-en">No rush</span>
+        </label>
+      </div>
+      <p class="hint">我們會在 1 個工作天內回覆（週一至週五 9:00–17:00，台灣國定假日除外）。我們會盡量配合您希望的時間處理，但無法保證。<br>We reply within 1 business day (Mon–Fri, 9 AM–5 PM Taipei time, excluding Taiwan public holidays). We'll do our best to meet the time you choose, but we can't guarantee it.</p>
+    </div>
+
     <button class="submit-btn" id="submit-btn" onclick="submitForm()">
       提交回報 | Submit Report
     </button>
@@ -239,6 +295,11 @@
     <div class="icon">✅</div>
     <h3>回報已送出！| Report Submitted!</h3>
     <p>感謝您的回報，Ezily 工程師將盡快跟進。<br>Thank you. Our engineers will follow up shortly.</p>
+    <div class="case-id-box">
+      <div class="case-label">您的回報編號 | Your Case ID</div>
+      <div class="case-id" id="case-id-display"></div>
+      <div class="case-note">之後詢問此問題時，請提供此編號。<br>Please quote this ID when asking about this issue.</div>
+    </div>
     <button class="reset-btn" onclick="resetForm()">再次回報 | Submit Another</button>
   </div>
 </div>
@@ -247,6 +308,7 @@
   // Answers go straight into the Google Form (no Apps Script in between).
   const FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSdSLn0KLSFMZ4kZAbmoWdPG7NVk10kc5zM27RXvu8kHftErqw/formResponse';
   const ENTRY = {
+    caseId:       'entry.1700130768',
     email:        'entry.1873638012',
     marketplace:  'entry.1271836848',
     synctype:     'entry.18404117',
@@ -254,29 +316,49 @@
     productName:  'entry.1222789454',
     errorMessage: 'entry.176714856',
     description:  'entry.843791455',
+    timeline:     'entry.1963547047',
   };
   let sending = false;
+
+  // Case ID: SE-YYMMDD-XXXX (Taipei date + 4 random letters/digits).
+  // Letters/digits that are easy to confuse (0, O, 1, I, L) are left out.
+  function makeCaseId() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Taipei', year: '2-digit', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const get = type => parts.find(p => p.type === type).value;
+    const date = get('year') + get('month') + get('day');
+    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const rand = new Uint32Array(4);
+    crypto.getRandomValues(rand);
+    let suffix = '';
+    rand.forEach(n => { suffix += chars[n % chars.length]; });
+    return 'SE-' + date + '-' + suffix;
+  }
 
   async function submitForm() {
     if (sending) return;  // ignore repeat taps while sending
     const email       = document.getElementById('email').value.trim();
     const marketplace = document.querySelector('input[name="marketplace"]:checked');
     const synctype    = document.querySelector('input[name="synctype"]:checked');
+    const timeline    = document.querySelector('input[name="timeline"]:checked');
     const sku         = document.getElementById('sku').value.trim();
     const productName = document.getElementById('product-name').value.trim();
     const errorMsg    = document.getElementById('error-message').value.trim();
     const description = document.getElementById('description').value.trim();
     const errDiv      = document.getElementById('error-msg');
 
-    if (!email || !marketplace || !synctype || !sku || !productName || !errorMsg) {
+    if (!email || !marketplace || !synctype || !sku || !productName || !errorMsg || !timeline) {
       errDiv.textContent = '請填寫所有必填欄位 | Please fill in all required fields.';
       errDiv.style.display = 'block';
+      window.scrollTo(0, 0);
       return;
     }
     // The Google Form only accepts a valid e-mail address; a bad one would be silently rejected.
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errDiv.textContent = '請輸入正確的電子郵件地址 | Please enter a valid e-mail address.';
       errDiv.style.display = 'block';
+      window.scrollTo(0, 0);
       return;
     }
     errDiv.style.display = 'none';
@@ -286,7 +368,9 @@
     btn.disabled = true;
     btn.textContent = '送出中... | Submitting...';
 
+    const caseId = makeCaseId();
     const body = new URLSearchParams();
+    body.append(ENTRY.caseId, caseId);
     body.append(ENTRY.email, email);
     body.append(ENTRY.marketplace, marketplace.value);
     body.append(ENTRY.synctype, synctype.value);
@@ -294,6 +378,7 @@
     body.append(ENTRY.productName, productName);
     body.append(ENTRY.errorMessage, errorMsg);
     if (description) body.append(ENTRY.description, description);
+    body.append(ENTRY.timeline, timeline.value);
 
     try {
       await fetch(FORM_ACTION, {
@@ -302,6 +387,7 @@
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
       });
+      document.getElementById('case-id-display').textContent = caseId;
       document.getElementById('form-view').style.display = 'none';
       document.getElementById('success-view').style.display = 'block';
       window.scrollTo(0, 0);
@@ -320,6 +406,7 @@
     ['sku','product-name','error-message','description'].forEach(id => {
       document.getElementById(id).value = '';
     });
+    document.getElementById('case-id-display').textContent = '';
     document.getElementById('form-view').style.display = 'block';
     document.getElementById('success-view').style.display = 'none';
   }
