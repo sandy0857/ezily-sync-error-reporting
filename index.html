@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ezily 同步錯誤回報 | Sync Error Report</title>
+  <title>Ezily 問題回報 | Issue Report</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -41,11 +41,24 @@
       width: 100%;
       max-width: 560px;
     }
+    @media (max-width: 480px) { .card { padding: 28px 20px; } }
 
-    .card-header { margin-bottom: 32px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card-header { margin-bottom: 28px; }
     .card-header h1 { font-size: 22px; font-weight: 700; color: #1a1a2e; margin-bottom: 6px; }
     .card-header h2 { font-size: 14px; font-weight: 400; color: #6b7280; }
+    .card-header p { font-size: 13px; color: #6b7280; line-height: 1.6; }
     .divider { height: 3px; width: 40px; background: #7c3aed; border-radius: 2px; margin: 12px 0 16px; }
+
+    .back-link {
+      display: inline-block;
+      background: none; border: none;
+      color: #7c3aed; font-size: 13px; font-weight: 600;
+      cursor: pointer; margin-bottom: 20px; padding: 0;
+      font-family: inherit;
+    }
 
     .field { margin-bottom: 24px; }
     label {
@@ -94,15 +107,61 @@
     }
     .radio-option input { display: none; }
 
-    /* Expected-time options: two per row, label on two lines (中文 / English) */
-    .radio-group.timeline .radio-option {
+    /* Two-line options (中文 / English) */
+    .radio-group.two-line .radio-option {
       flex: 1 1 calc(50% - 5px);
       flex-direction: column;
       align-items: flex-start;
       gap: 2px;
     }
+    .radio-group.stacked .radio-option { flex: 1 1 100%; }
     .radio-option .opt-en { font-size: 12px; color: #9ca3af; }
     .radio-option:has(input:checked) .opt-en { color: #8b5cf6; }
+
+    /* Big choice buttons (report type, known errors) */
+    .choice-list { display: flex; flex-direction: column; gap: 10px; }
+    .choice {
+      text-align: left;
+      width: 100%;
+      background: white;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      color: #1a1a2e;
+      transition: all 0.15s;
+    }
+    .choice:hover { border-color: #7c3aed; background: #faf8ff; }
+    .choice .choice-title { font-weight: 600; display: block; }
+    .choice .choice-sub { font-size: 12px; color: #6b7280; display: block; margin-top: 3px; line-height: 1.5; }
+    .choice.none { border-style: dashed; color: #6b7280; }
+
+    .panel {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel .panel-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+    .panel .panel-text { font-size: 14px; color: #1a1a2e; line-height: 1.6; }
+    .panel + .panel { margin-top: -4px; }
+    .panel.fix { background: #f5f3ff; border-color: #ddd6fe; }
+    .manual-link { display: inline-block; font-size: 13px; color: #7c3aed; font-weight: 600; margin: 4px 0 20px; }
+
+    .notice {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      color: #5b21b6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+      display: none;
+    }
 
     .submit-btn {
       width: 100%;
@@ -120,12 +179,22 @@
     }
     .submit-btn:hover { background: #6d28d9; }
     .submit-btn:disabled { background: #c4b5fd; cursor: not-allowed; }
-
-    .success {
-      display: none;
-      text-align: center;
-      padding: 32px 0;
+    .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      background: white;
+      color: #7c3aed;
+      border: 1.5px solid #7c3aed;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+      font-family: inherit;
     }
+    .secondary-btn:disabled { color: #c4b5fd; border-color: #c4b5fd; cursor: not-allowed; }
+
+    .success { text-align: center; padding: 32px 0; }
     .success .icon {
       width: 56px; height: 56px;
       background: #f0fdf4;
@@ -187,127 +256,253 @@
 </div>
 
 <div class="card">
-  <div id="form-view">
+
+  <!-- ========== Step 0: choose report type ========== -->
+  <div class="view active" id="view-type">
+    <div class="card-header">
+      <h1>問題回報</h1>
+      <h2>Issue Report</h2>
+      <div class="divider"></div>
+      <p>請選擇您要回報的問題類型。<br>Please choose what you'd like to report.</p>
+    </div>
+    <div class="choice-list">
+      <button class="choice" type="button" onclick="startSync()">
+        <span class="choice-title">📦 商品同步錯誤 | Product sync error</span>
+        <span class="choice-sub">商品或庫存同步到平台時出現錯誤<br>An error when syncing products or inventory to a marketplace</span>
+      </button>
+      <button class="choice" type="button" onclick="startOrder()">
+        <span class="choice-title">🧾 訂單異常 | Order issue</span>
+        <span class="choice-sub">訂單或退貨沒有傳到倉庫、庫存不足、訂單內容不一致等<br>Orders or returns not reaching the warehouse, out of stock, mismatched order details, etc.</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== Sync step 1: marketplace ========== -->
+  <div class="view" id="view-sync-market">
+    <button class="back-link" type="button" onclick="show('view-type')">← 返回 | Back</button>
+    <div class="card-header">
+      <h1>商品同步錯誤</h1>
+      <h2>Product Sync Error</h2>
+      <div class="divider"></div>
+      <p>錯誤發生在哪個平台？<br>Which marketplace is the error on?</p>
+    </div>
+    <div class="choice-list">
+      <button class="choice" type="button" onclick="pickSyncMarket('Shopee 蝦皮')"><span class="choice-title">🛒 Shopee 蝦皮</span></button>
+      <button class="choice" type="button" onclick="pickSyncMarket('Momo')"><span class="choice-title">🛍 Momo</span></button>
+      <button class="choice" type="button" onclick="pickSyncMarket('ECBeing')"><span class="choice-title">🏬 ECBeing</span></button>
+      <button class="choice" type="button" onclick="pickSyncMarket('Shopify')"><span class="choice-title">🛍️ Shopify</span></button>
+    </div>
+  </div>
+
+  <!-- ========== Sync step 2: known errors ========== -->
+  <div class="view" id="view-known">
+    <button class="back-link" type="button" onclick="show('view-sync-market')">← 返回 | Back</button>
+    <div class="card-header">
+      <h1>您的錯誤是下列其中之一嗎？</h1>
+      <h2>Is your error one of these?</h2>
+      <div class="divider"></div>
+      <p>以下是 <span id="known-market"></span> 常見的同步錯誤訊息。請選擇與同步頁面上相同的訊息。<br>These are common sync error messages. Pick the one that matches what you see on the sync page.</p>
+    </div>
+    <div class="choice-list" id="known-list"></div>
+  </div>
+
+  <!-- ========== Sync step 3: fix for a known error ========== -->
+  <div class="view" id="view-known-fix">
+    <button class="back-link" type="button" onclick="show('view-known')">← 返回 | Back</button>
+    <div class="card-header">
+      <h1>處理方式</h1>
+      <h2>How to fix it</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">錯誤訊息 | Error message</div>
+      <div class="panel-text" id="fix-msg"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">原因 | Cause</div>
+      <div class="panel-text" id="fix-cause"></div>
+    </div>
+    <div class="panel fix" id="fix-solution-panel">
+      <div class="panel-label">解決辦法 | What to do</div>
+      <div class="panel-text" id="fix-solution"></div>
+    </div>
+    <a class="manual-link" id="fix-manual" href="#" target="_blank" rel="noopener">📘 查看操作手冊 | Open the operations guide</a>
+    <button class="submit-btn" id="solved-btn" type="button" onclick="knownSolved()">已解決 | Solved</button>
+    <button class="secondary-btn" id="notsolved-btn" type="button" onclick="knownNotSolved()">仍無法解決，回報問題 | Still not working, report it</button>
+  </div>
+
+  <!-- ========== Self-solved thank-you ========== -->
+  <div class="view" id="view-self-solved">
+    <div class="success">
+      <div class="icon">👍</div>
+      <h3>太好了！| Great, glad it's fixed!</h3>
+      <p>不需要送出回報。若之後仍有問題，歡迎再回來回報。<br>No report needed. If the problem comes back, you can report it here anytime.</p>
+      <button class="reset-btn" type="button" onclick="resetAll()">回到首頁 | Back to start</button>
+    </div>
+  </div>
+
+  <!-- ========== Sync report form ========== -->
+  <div class="view" id="view-sync-form">
+    <button class="back-link" type="button" onclick="syncFormBack()">← 返回 | Back</button>
     <div class="card-header">
       <h1>同步錯誤回報</h1>
       <h2>Sync Error Report</h2>
       <div class="divider"></div>
-      <p style="font-size:13px;color:#6b7280;">請填寫以下資訊，協助工程師追查同步錯誤。<br>Please fill in the details below to help our engineers investigate.</p>
+      <p>請填寫以下資訊，協助工程師追查同步錯誤。<br>Please fill in the details below to help our engineers investigate.</p>
     </div>
 
-    <div class="error-msg" id="error-msg">請填寫所有必填欄位 | Please fill in all required fields.</div>
+    <div class="notice" id="sync-notice"></div>
+    <div class="error-msg" id="sync-error-msg"></div>
 
-    <!-- 0. Email -->
+    <!-- Email -->
     <div class="field">
       <label for="email">您的信箱 <span class="en">| Your E-mail</span><span class="required">*</span></label>
       <input type="email" id="email" autocomplete="email" placeholder="name@company.com" />
       <p class="hint">您將在送出問題提報後收到備份，並在 Ezily 完成排查後收到建議做法或修復通報。<br>You'll receive a copy of your report, and a follow-up once Ezily has investigated.</p>
     </div>
 
-    <!-- 1. Marketplace -->
+    <!-- Marketplace -->
     <div class="field">
       <label>平台 <span class="en">| Marketplace</span><span class="required">*</span></label>
       <div class="radio-group">
-        <label class="radio-option">
-          <input type="radio" name="marketplace" value="Shopee 蝦皮" />
-          🛒 Shopee 蝦皮
-        </label>
-        <label class="radio-option">
-          <input type="radio" name="marketplace" value="Momo" />
-          🛍 Momo
-        </label>
+        <label class="radio-option"><input type="radio" name="marketplace" value="Shopee 蝦皮" />🛒 Shopee 蝦皮</label>
+        <label class="radio-option"><input type="radio" name="marketplace" value="Momo" />🛍 Momo</label>
+        <label class="radio-option"><input type="radio" name="marketplace" value="ECBeing" />🏬 ECBeing</label>
+        <label class="radio-option"><input type="radio" name="marketplace" value="Shopify" />🛍️ Shopify</label>
       </div>
     </div>
 
-    <!-- 2. Sync Type -->
+    <!-- Sync Type -->
     <div class="field">
       <label>同步類型 <span class="en">| Sync Type</span><span class="required">*</span></label>
       <div class="radio-group">
-        <label class="radio-option">
-          <input type="radio" name="synctype" value="商品同步 Product Sync" />
-          📦 商品同步 Product
-        </label>
-        <label class="radio-option">
-          <input type="radio" name="synctype" value="庫存分配同步 Allocation Sync" />
-          📊 庫存分配 Allocation
-        </label>
+        <label class="radio-option"><input type="radio" name="synctype" value="商品同步 Product Sync" />📦 商品同步 Product</label>
+        <label class="radio-option"><input type="radio" name="synctype" value="庫存分配同步 Allocation Sync" />📊 庫存分配 Allocation</label>
       </div>
     </div>
 
-    <!-- 3. SKU -->
+    <!-- SKU -->
     <div class="field">
       <label>SKU 或商品編號 <span class="en">| SKU or Product ID</span><span class="required">*</span></label>
       <input type="text" id="sku" placeholder="例如 / e.g. 641502171916" />
     </div>
 
-    <!-- 4. Product Name -->
+    <!-- Product Name -->
     <div class="field">
       <label>商品名稱 <span class="en">| Product Name</span><span class="required">*</span></label>
       <input type="text" id="product-name" placeholder="輸入商品名稱 | Enter product name" />
     </div>
 
-    <!-- 5. Error Message -->
+    <!-- Error Message -->
     <div class="field">
       <label>錯誤訊息 <span class="en">| Error Message</span><span class="required">*</span></label>
       <textarea id="error-message" placeholder="請複製並貼上完整的錯誤訊息&#10;Please copy and paste the full error message"></textarea>
     </div>
 
-    <!-- 6. Description (optional) -->
+    <!-- Description (optional) -->
     <div class="field">
       <label>補充說明 <span class="en">| Additional Description</span></label>
       <textarea id="description" placeholder="選填：如有其他補充說明請填寫&#10;Optional: any additional context" style="min-height:80px;"></textarea>
     </div>
 
-    <!-- 7. Expected time (NEW). Values must match the Google Form options exactly. -->
+    <!-- Expected time. Values must match the Google Form options exactly. -->
     <div class="field">
       <label>希望何時解決？ <span class="en">| When do you need this solved?</span><span class="required">*</span></label>
-      <div class="radio-group timeline">
-        <label class="radio-option">
-          <input type="radio" name="timeline" value="今天（影響出貨或平台有期限） | Today" />
-          今天（影響出貨或平台有期限）
-          <span class="opt-en">Today</span>
-        </label>
-        <label class="radio-option">
-          <input type="radio" name="timeline" value="1–2 個工作天內 | Within 1–2 business days" />
-          1–2 個工作天內
-          <span class="opt-en">Within 1–2 business days</span>
-        </label>
-        <label class="radio-option">
-          <input type="radio" name="timeline" value="本週內 | This week" />
-          本週內
-          <span class="opt-en">This week</span>
-        </label>
-        <label class="radio-option">
-          <input type="radio" name="timeline" value="不急 | No rush" />
-          不急
-          <span class="opt-en">No rush</span>
-        </label>
+      <div class="radio-group two-line" data-timeline="sync"></div>
+      <p class="hint timeline-hint"></p>
+    </div>
+
+    <button class="submit-btn" id="sync-submit-btn" type="button" onclick="submitSync()">提交回報 | Submit Report</button>
+  </div>
+
+  <!-- ========== Order issue form ========== -->
+  <div class="view" id="view-order-form">
+    <button class="back-link" type="button" onclick="show('view-type')">← 返回 | Back</button>
+    <div class="card-header">
+      <h1>訂單異常回報</h1>
+      <h2>Order Issue Report</h2>
+      <div class="divider"></div>
+      <p>請填寫以下資訊，協助我們處理訂單問題。<br>Please fill in the details below so we can look into the order.</p>
+    </div>
+
+    <div class="error-msg" id="order-error-msg"></div>
+
+    <div class="field">
+      <label for="o-name">回報人姓名 <span class="en">| Your name</span><span class="required">*</span></label>
+      <input type="text" id="o-name" autocomplete="name" />
+    </div>
+
+    <div class="field">
+      <label for="o-email">您的信箱 <span class="en">| Your E-mail</span><span class="required">*</span></label>
+      <input type="email" id="o-email" autocomplete="email" placeholder="name@company.com" />
+      <p class="hint">結案通知會寄到這個信箱。<br>We'll email you here once the issue is resolved.</p>
+    </div>
+
+    <div class="field">
+      <label>平台 <span class="en">| Marketplace</span><span class="required">*</span></label>
+      <div class="radio-group">
+        <label class="radio-option"><input type="radio" name="o-marketplace" value="Shopee 蝦皮" />🛒 Shopee 蝦皮</label>
+        <label class="radio-option"><input type="radio" name="o-marketplace" value="Momo" />🛍 Momo</label>
+        <label class="radio-option"><input type="radio" name="o-marketplace" value="ECBeing" />🏬 ECBeing</label>
+        <label class="radio-option"><input type="radio" name="o-marketplace" value="Shopify" />🛍️ Shopify</label>
       </div>
-      <p class="hint">我們會在 1 個工作天內回覆（週一至週五 9:00–17:00，台灣國定假日除外）。我們會盡量配合您希望的時間處理，但無法保證。<br>We reply within 1 business day (Mon–Fri, 9 AM–5 PM Taipei time, excluding Taiwan public holidays). We'll do our best to meet the time you choose, but we can't guarantee it.</p>
     </div>
 
-    <button class="submit-btn" id="submit-btn" onclick="submitForm()">
-      提交回報 | Submit Report
-    </button>
+    <div class="field">
+      <label for="o-order">平台訂單或退貨編號 <span class="en">| Marketplace order or return number</span><span class="required">*</span></label>
+      <input type="text" id="o-order" />
+    </div>
+
+    <div class="field">
+      <label for="o-sku">相關 SKU <span class="en">| Related SKU(s)</span></label>
+      <input type="text" id="o-sku" placeholder="多個 SKU 請用逗號分開 | Separate multiple SKUs with commas" />
+    </div>
+
+    <div class="field">
+      <label>問題類型 <span class="en">| Issue type</span><span class="required">*</span></label>
+      <div class="radio-group two-line stacked" id="issue-type-group"></div>
+    </div>
+
+    <div class="field">
+      <label for="o-preferred">有希望 Ezily 如何協助處理嗎？ <span class="en">| Do you have a preferred way to handle this?</span></label>
+      <input type="text" id="o-preferred" placeholder="例如：先打給倉庫，讓他們看有沒有貨可以調 | e.g. Ask the warehouse to check whether stock can be transferred" />
+    </div>
+
+    <div class="field">
+      <label for="o-description">問題描述 <span class="en">| Issue description</span><span class="required">*</span></label>
+      <textarea id="o-description"></textarea>
+    </div>
+
+    <div class="field">
+      <label>希望何時解決？ <span class="en">| When do you need this solved?</span><span class="required">*</span></label>
+      <div class="radio-group two-line" data-timeline="order"></div>
+      <p class="hint timeline-hint"></p>
+    </div>
+
+    <button class="submit-btn" id="order-submit-btn" type="button" onclick="submitOrder()">提交回報 | Submit Report</button>
   </div>
 
-  <div class="success" id="success-view">
-    <div class="icon">✅</div>
-    <h3>回報已送出！| Report Submitted!</h3>
-    <p>感謝您的回報，Ezily 工程師將盡快跟進。<br>Thank you. Our engineers will follow up shortly.</p>
-    <div class="case-id-box">
-      <div class="case-label">您的回報編號 | Your Case ID</div>
-      <div class="case-id" id="case-id-display"></div>
-      <div class="case-note">之後詢問此問題時，請提供此編號。<br>Please quote this ID when asking about this issue.</div>
+  <!-- ========== Report submitted ========== -->
+  <div class="view" id="view-success">
+    <div class="success">
+      <div class="icon">✅</div>
+      <h3>回報已送出！| Report Submitted!</h3>
+      <p>感謝您的回報，Ezily 將盡快跟進。<br>Thank you. We'll follow up shortly.</p>
+      <div class="case-id-box">
+        <div class="case-label">您的回報編號 | Your Case ID</div>
+        <div class="case-id" id="case-id-display"></div>
+        <div class="case-note">之後詢問此問題時，請提供此編號。<br>Please quote this ID when asking about this issue.</div>
+      </div>
+      <button class="reset-btn" type="button" onclick="resetAll()">再次回報 | Submit Another</button>
     </div>
-    <button class="reset-btn" onclick="resetForm()">再次回報 | Submit Another</button>
   </div>
+
 </div>
 
 <script>
-  // Answers go straight into the Google Form (no Apps Script in between).
-  const FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSdSLn0KLSFMZ4kZAbmoWdPG7NVk10kc5zM27RXvu8kHftErqw/formResponse';
-  const ENTRY = {
+  // ---------- Google Forms (answers go straight into each form) ----------
+  const SYNC_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdSLn0KLSFMZ4kZAbmoWdPG7NVk10kc5zM27RXvu8kHftErqw/formResponse';
+  const SYNC_ENTRY = {
     caseId:       'entry.1700130768',
     email:        'entry.1873638012',
     marketplace:  'entry.1271836848',
@@ -318,11 +513,106 @@
     description:  'entry.843791455',
     timeline:     'entry.1963547047',
   };
+
+  const ORDER_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSd9sF0kxmeLQMzOdBRNDqyr2CPZSpZEB07FTo76ls-WfZ6DoQ/formResponse';
+  const ORDER_ENTRY = {
+    caseId:      'entry.295142064',
+    name:        'entry.1479136693',
+    email:       'entry.1257349579',
+    marketplace: 'entry.1071371609',
+    orderNo:     'entry.1794805794',
+    sku:         'entry.938825705',
+    issueType:   'entry.2019260592',
+    preferred:   'entry.94213347',
+    description: 'entry.1663680798',
+    timeline:    'entry.945193780',
+  };
+
+  const LOG_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScO61tH_u7ca4Zcbmu-RK-rdxJ2cpzKo0C2BdkcyY5AADhMqw/formResponse';
+  const LOG_ENTRY = {
+    marketplace: 'entry.406275494',
+    knownError:  'entry.1873062472',
+    outcome:     'entry.542496687',
+  };
+
+  // Option text must match the Google Forms exactly.
+  const TIMELINE = [
+    { value: '今天（影響出貨或平台有期限） | Today', zh: '今天（影響出貨或平台有期限）', en: 'Today' },
+    { value: '1–2 個工作天內 | Within 1–2 business days', zh: '1–2 個工作天內', en: 'Within 1–2 business days' },
+    { value: '本週內 | This week', zh: '本週內', en: 'This week' },
+    { value: '不急 | No rush', zh: '不急', en: 'No rush' },
+  ];
+  const TIMELINE_HINT = '我們會在 1 個工作天內回覆（週一至週五 9:00–17:00，台灣國定假日除外）。我們會盡量配合您希望的時間處理，但無法保證。<br>We reply within 1 business day (Mon–Fri, 9 AM–5 PM Taipei time, excluding Taiwan public holidays). We\'ll do our best to meet the time you choose, but we can\'t guarantee it.';
+  const ISSUE_TYPES = [
+    { value: '訂單或退貨單沒有傳到倉庫 | Order or return not sent to the warehouse', zh: '訂單或退貨單沒有傳到倉庫', en: 'Order or return not sent to the warehouse' },
+    { value: '庫存不足 | Out of stock', zh: '庫存不足', en: 'Out of stock' },
+    { value: '訂單內容和平台不一致（數量、商品、金額） | Order details don\'t match the marketplace (quantity, item, amount)', zh: '訂單內容和平台不一致（數量、商品、金額）', en: 'Order details don\'t match the marketplace (quantity, item, amount)' },
+    { value: '其他／不確定 | Other / Not sure', zh: '其他／不確定', en: 'Other / Not sure' },
+  ];
+
+  // ---------- Known sync errors (copied from the Operations Guide tables) ----------
+  // When the Notion tables change, update this list too.
+  // self: true = 使用者可處理 (client can fix it), false = 回報 Ezily (Ezily needs to handle it)
+  const MANUAL = {
+    'Shopee 蝦皮': 'https://app.notion.com/p/3e3603e19cec8065b649f93fbcc7e61c#3e4603e19cec803480d0edcc3cecc445',
+    'Momo':        'https://app.notion.com/p/3e3603e19cec8065b649f93fbcc7e61c#3f2603e19cec80abaea4cdba5032598a',
+  };
+  const IMAGE_FIX = '先把圖片下載下來，用增加解析度的方式將檔案變大，再重新上傳後重新同步';
+  const KNOWN_ERRORS = {
+    'Shopee 蝦皮': [
+      { self: true,  msg: '商品圖片數量必須介於 3 至 12 張之間，請調整。', cause: '圖片未選至平台最低張數', fix: '確認圖片有選到平台最低張數（3-12張）' },
+      { self: true,  msg: '分類屬性驗證失敗——缺少或填寫了無效的必填屬性', cause: '分類必填欄位未填寫', fix: '' },
+      { self: true,  msg: '平台異常：請求失敗，狀態碼 503', cause: '暫時性系統服務中斷', fix: '待 5-10 分鐘後試著重新同步即可。若重新同步後仍失敗，請聯繫 Ezily。' },
+      { self: true,  msg: '系統忙碌中，請稍後再試', cause: '暫時性系統服務中斷', fix: '待 5-10 分鐘後試著重新同步即可。若重新同步後仍失敗，請聯繫 Ezily。' },
+      { self: false, msg: '您的屬性資訊無效，請填入正確的分類相關屬性值', cause: '系統尚未支援 Pack size 欄位', fix: '' },
+      { self: false, msg: '「BSMI」為必填屬性', cause: '系統尚未支援 BSMI 欄位', fix: '' },
+    ],
+    'Momo': [
+      { self: true,  msg: '規格 1 要介於 50KB~1000KB 之間', cause: '規格圖不符合規定', fix: IMAGE_FIX },
+      { self: true,  msg: '廣告圖不符合規範，請修改後再重新上傳 10001_O.jpg', cause: '廣告圖不合規定（O 是廣告圖代號）', fix: '可以試著換：空白較少的、沒有正臉的。MD 說他們也不確定，有的可以有的不行，因為這是 Google ads 那邊的規範' },
+      { self: true,  msg: '圖 1 B 圖要介於 50KB~1000KB 之間', cause: '商品主圖不合規定（B 是商品主圖代號）', fix: '處理方式同規格圖：' + IMAGE_FIX },
+      { self: true,  msg: '10001_m_1_1.jpg（描述圖檔名格式）', cause: '描述圖片不合規定（M 是描述圖代號）', fix: '處理方式同規格圖：' + IMAGE_FIX },
+      { self: true,  msg: 'Momo 要求至少提供一張描述圖片，且必須提供廣告圖', cause: '描述圖需要至少一張圖片、廣告圖為必填', fix: '至少一張描述圖、一定要有一張廣告圖' },
+      { self: true,  msg: 'Momo 商品 … 審核中（狀態碼：40），無法更新', cause: '商品在審核中無法更新', fix: '應等審核通過了之後再修改商品並同步' },
+      { self: true,  msg: '商品規格一詳細＋商品規格二詳細的單品詳細有重複', cause: '商品規格名稱重複', fix: '在 ECBeing 更新商品規格名稱，確保沒有一樣的名稱，修改後在隔天重新匯入商品並同步' },
+      { self: true,  msg: '請求商品分類屬性變更失敗', cause: '商品分類性未填，但其實這支商品並不是重裝，真正的問題是「分類錯誤」', fix: '若商品已在 Momo 上架，請聯繫 MD 告知需轉錯誤分類的 MD，直接轉調商品給正確分類的 MD 即可。因 External ID（Momo ID）也不會改變，無須先永久中斷再重新同步上架。' },
+      { self: true,  msg: '系統連線錯誤（TLSSocket 相關錯誤）', cause: '暫時性服務中斷', fix: '待 5-10 分鐘後試著重新同步即可。若重新同步後仍失敗，請聯繫 Ezily。' },
+      { self: true,  msg: '平台異常', cause: '暫時性服務中斷', fix: '待 5-10 分鐘後試著重新同步即可。若重新同步後仍失敗，請聯繫 Ezily。' },
+      { self: true,  msg: '已有相同 SKU … 的 Momo 已上架商品存在', cause: '之前寄倉的商品沒有刪除乾淨', fix: '請 MD 幫忙刪除或永久中斷此商品' },
+      { self: true,  msg: '第 1 筆價格生效日：該商品今天已賣出，不得申請當天變價', cause: '這是 Momo 的規定，沒有辦法修改', fix: '' },
+      { self: true,  msg: '驗證錯誤：「描述」欄位至少需包含 1 個字元', cause: '商品文字描述不得為空', fix: '填入任意商品描述' },
+      { self: false, msg: '商品在 Ezily 或 Momo 賣家中心顯示「已拒絕」', cause: '被拒絕的商品無法再被更新', fix: '' },
+      { self: false, msg: '註冊後找不到商品', cause: '在 Momo 賣家中心有兩個一樣的商品', fix: '' },
+    ],
+  };
+
+  // ---------- State ----------
+  let syncMarket = null;     // marketplace picked in sync step 1
+  let chosenError = null;    // known error picked in sync step 2
+  let syncCameFrom = 'view-sync-market';
   let sending = false;
 
-  // Case ID: SE-YYMMDD-XXXX (Taipei date + 4 random letters/digits).
+  // ---------- Helpers ----------
+  function show(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+
+  function radioGroupHtml(name, options) {
+    return options.map(o =>
+      '<label class="radio-option"><input type="radio" name="' + name + '" value="' + o.value.replace(/"/g, '&quot;') + '" />' +
+      o.zh + '<span class="opt-en">' + o.en + '</span></label>'
+    ).join('');
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  // Case ID: SE-/OI- + YYMMDD (Taipei date) + 4 random letters/digits.
   // Letters/digits that are easy to confuse (0, O, 1, I, L) are left out.
-  function makeCaseId() {
+  function makeCaseId(prefix) {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Taipei', year: '2-digit', month: '2-digit', day: '2-digit'
     }).formatToParts(new Date());
@@ -333,67 +623,212 @@
     crypto.getRandomValues(rand);
     let suffix = '';
     rand.forEach(n => { suffix += chars[n % chars.length]; });
-    return 'SE-' + date + '-' + suffix;
+    return prefix + '-' + date + '-' + suffix;
   }
 
-  async function submitForm() {
+  function isEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
+
+  function postForm(action, body) {
+    return fetch(action, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+  }
+
+  function showError(divId, text) {
+    const d = document.getElementById(divId);
+    d.textContent = text;
+    d.style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Step 0 ----------
+  function startSync() { show('view-sync-market'); }
+  function startOrder() { show('view-order-form'); }
+
+  // ---------- Sync step 1 ----------
+  function pickSyncMarket(market) {
+    syncMarket = market;
+    chosenError = null;
+    if (KNOWN_ERRORS[market]) {
+      renderKnownErrors(market);
+      show('view-known');
+    } else {
+      openSyncForm('view-sync-market');
+    }
+  }
+
+  // ---------- Sync step 2 ----------
+  function renderKnownErrors(market) {
+    document.getElementById('known-market').textContent = market;
+    const list = document.getElementById('known-list');
+    list.innerHTML = KNOWN_ERRORS[market].map((e, i) =>
+      '<button class="choice" type="button" onclick="pickKnownError(' + i + ')">' +
+      '<span class="choice-title">' + escapeHtml(e.msg) + '</span></button>'
+    ).join('') +
+      '<button class="choice none" type="button" onclick="noneOfThese()">' +
+      '<span class="choice-title">都不是 | None of these</span>' +
+      '<span class="choice-sub">直接填寫回報 | Go straight to the report form</span></button>';
+  }
+
+  function pickKnownError(i) {
+    chosenError = KNOWN_ERRORS[syncMarket][i];
+    if (!chosenError.self) {
+      // Ezily needs to handle this one: go to the form with the error filled in
+      openSyncForm('view-known', '這個錯誤需要由 Ezily 處理，請填寫以下資訊，我們會盡快跟進。<br>This error needs Ezily to handle it. Please fill in the details below and we\'ll follow up.');
+      return;
+    }
+    document.getElementById('fix-msg').textContent = chosenError.msg;
+    document.getElementById('fix-cause').textContent = chosenError.cause;
+    const solutionPanel = document.getElementById('fix-solution-panel');
+    if (chosenError.fix) {
+      document.getElementById('fix-solution').textContent = chosenError.fix;
+      solutionPanel.style.display = 'block';
+    } else {
+      solutionPanel.style.display = 'none';
+    }
+    document.getElementById('fix-manual').href = MANUAL[syncMarket];
+    show('view-known-fix');
+  }
+
+  function noneOfThese() {
+    chosenError = null;
+    openSyncForm('view-known');
+  }
+
+  // ---------- Sync step 3: solved / not solved (both are logged) ----------
+  async function logOutcome(outcome) {
+    const body = new URLSearchParams();
+    body.append(LOG_ENTRY.marketplace, syncMarket);
+    body.append(LOG_ENTRY.knownError, chosenError.msg);
+    body.append(LOG_ENTRY.outcome, outcome);
+    try { await postForm(LOG_FORM, body); } catch (e) { /* logging must never block the client */ }
+  }
+
+  async function knownSolved() {
+    if (sending) return;
+    sending = true;
+    setButtons(['solved-btn', 'notsolved-btn'], true);
+    await logOutcome('已解決 | Solved');
+    sending = false;
+    setButtons(['solved-btn', 'notsolved-btn'], false);
+    show('view-self-solved');
+  }
+
+  async function knownNotSolved() {
+    if (sending) return;
+    sending = true;
+    setButtons(['solved-btn', 'notsolved-btn'], true);
+    await logOutcome('仍無法解決 | Still not working');
+    sending = false;
+    setButtons(['solved-btn', 'notsolved-btn'], false);
+    openSyncForm('view-known-fix', '已帶入您選擇的錯誤訊息，請補充其他資訊。<br>We\'ve filled in the error you picked. Please add the other details.');
+  }
+
+  function setButtons(ids, disabled) {
+    ids.forEach(id => { document.getElementById(id).disabled = disabled; });
+  }
+
+  // ---------- Sync report form ----------
+  function openSyncForm(cameFrom, noticeHtml) {
+    syncCameFrom = cameFrom;
+    document.querySelectorAll('input[name="marketplace"]').forEach(r => { r.checked = (r.value === syncMarket); });
+    if (chosenError) document.getElementById('error-message').value = chosenError.msg;
+    const notice = document.getElementById('sync-notice');
+    if (noticeHtml) { notice.innerHTML = noticeHtml; notice.style.display = 'block'; }
+    else { notice.style.display = 'none'; }
+    document.getElementById('sync-error-msg').style.display = 'none';
+    show('view-sync-form');
+  }
+
+  function syncFormBack() { show(syncCameFrom); }
+
+  async function submitSync() {
     if (sending) return;  // ignore repeat taps while sending
     const email       = document.getElementById('email').value.trim();
     const marketplace = document.querySelector('input[name="marketplace"]:checked');
     const synctype    = document.querySelector('input[name="synctype"]:checked');
-    const timeline    = document.querySelector('input[name="timeline"]:checked');
+    const timeline    = document.querySelector('input[name="timeline-sync"]:checked');
     const sku         = document.getElementById('sku').value.trim();
     const productName = document.getElementById('product-name').value.trim();
     const errorMsg    = document.getElementById('error-message').value.trim();
     const description = document.getElementById('description').value.trim();
-    const errDiv      = document.getElementById('error-msg');
 
     if (!email || !marketplace || !synctype || !sku || !productName || !errorMsg || !timeline) {
-      errDiv.textContent = '請填寫所有必填欄位 | Please fill in all required fields.';
-      errDiv.style.display = 'block';
-      window.scrollTo(0, 0);
-      return;
+      return showError('sync-error-msg', '請填寫所有必填欄位 | Please fill in all required fields.');
     }
     // The Google Form only accepts a valid e-mail address; a bad one would be silently rejected.
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errDiv.textContent = '請輸入正確的電子郵件地址 | Please enter a valid e-mail address.';
-      errDiv.style.display = 'block';
-      window.scrollTo(0, 0);
-      return;
+    if (!isEmail(email)) {
+      return showError('sync-error-msg', '請輸入正確的電子郵件地址 | Please enter a valid e-mail address.');
     }
-    errDiv.style.display = 'none';
+    document.getElementById('sync-error-msg').style.display = 'none';
 
+    const caseId = makeCaseId('SE');
+    const body = new URLSearchParams();
+    body.append(SYNC_ENTRY.caseId, caseId);
+    body.append(SYNC_ENTRY.email, email);
+    body.append(SYNC_ENTRY.marketplace, marketplace.value);
+    body.append(SYNC_ENTRY.synctype, synctype.value);
+    body.append(SYNC_ENTRY.sku, sku);
+    body.append(SYNC_ENTRY.productName, productName);
+    body.append(SYNC_ENTRY.errorMessage, errorMsg);
+    if (description) body.append(SYNC_ENTRY.description, description);
+    body.append(SYNC_ENTRY.timeline, timeline.value);
+
+    await sendReport(SYNC_FORM, body, caseId, 'sync-submit-btn', 'sync-error-msg');
+  }
+
+  // ---------- Order issue form ----------
+  async function submitOrder() {
+    if (sending) return;
+    const name        = document.getElementById('o-name').value.trim();
+    const email       = document.getElementById('o-email').value.trim();
+    const marketplace = document.querySelector('input[name="o-marketplace"]:checked');
+    const orderNo     = document.getElementById('o-order').value.trim();
+    const sku         = document.getElementById('o-sku').value.trim();
+    const issueType   = document.querySelector('input[name="issue-type"]:checked');
+    const preferred   = document.getElementById('o-preferred').value.trim();
+    const description = document.getElementById('o-description').value.trim();
+    const timeline    = document.querySelector('input[name="timeline-order"]:checked');
+
+    if (!name || !email || !marketplace || !orderNo || !issueType || !description || !timeline) {
+      return showError('order-error-msg', '請填寫所有必填欄位 | Please fill in all required fields.');
+    }
+    if (!isEmail(email)) {
+      return showError('order-error-msg', '請輸入正確的電子郵件地址 | Please enter a valid e-mail address.');
+    }
+    document.getElementById('order-error-msg').style.display = 'none';
+
+    const caseId = makeCaseId('OI');
+    const body = new URLSearchParams();
+    body.append(ORDER_ENTRY.caseId, caseId);
+    body.append(ORDER_ENTRY.name, name);
+    body.append(ORDER_ENTRY.email, email);
+    body.append(ORDER_ENTRY.marketplace, marketplace.value);
+    body.append(ORDER_ENTRY.orderNo, orderNo);
+    if (sku) body.append(ORDER_ENTRY.sku, sku);
+    body.append(ORDER_ENTRY.issueType, issueType.value);
+    if (preferred) body.append(ORDER_ENTRY.preferred, preferred);
+    body.append(ORDER_ENTRY.description, description);
+    body.append(ORDER_ENTRY.timeline, timeline.value);
+
+    await sendReport(ORDER_FORM, body, caseId, 'order-submit-btn', 'order-error-msg');
+  }
+
+  // ---------- Shared send ----------
+  async function sendReport(action, body, caseId, btnId, errId) {
     sending = true;
-    const btn = document.getElementById('submit-btn');
+    const btn = document.getElementById(btnId);
     btn.disabled = true;
     btn.textContent = '送出中... | Submitting...';
-
-    const caseId = makeCaseId();
-    const body = new URLSearchParams();
-    body.append(ENTRY.caseId, caseId);
-    body.append(ENTRY.email, email);
-    body.append(ENTRY.marketplace, marketplace.value);
-    body.append(ENTRY.synctype, synctype.value);
-    body.append(ENTRY.sku, sku);
-    body.append(ENTRY.productName, productName);
-    body.append(ENTRY.errorMessage, errorMsg);
-    if (description) body.append(ENTRY.description, description);
-    body.append(ENTRY.timeline, timeline.value);
-
     try {
-      await fetch(FORM_ACTION, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-      });
+      await postForm(action, body);
       document.getElementById('case-id-display').textContent = caseId;
-      document.getElementById('form-view').style.display = 'none';
-      document.getElementById('success-view').style.display = 'block';
-      window.scrollTo(0, 0);
+      show('view-success');
     } catch (err) {
-      errDiv.textContent = '送出失敗，請確認網路連線後再試一次 | Submission failed, please check your connection and try again.';
-      errDiv.style.display = 'block';
+      showError(errId, '送出失敗，請確認網路連線後再試一次 | Submission failed, please check your connection and try again.');
     } finally {
       sending = false;
       btn.disabled = false;
@@ -401,15 +836,26 @@
     }
   }
 
-  function resetForm() {
-    document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
-    ['sku','product-name','error-message','description'].forEach(id => {
+  // ---------- Reset ----------
+  function resetAll() {
+    // Keep the e-mail addresses and name so a repeat reporter doesn't retype them
+    document.querySelectorAll('input[type="radio"]').forEach(r => { r.checked = false; });
+    ['sku', 'product-name', 'error-message', 'description',
+     'o-order', 'o-sku', 'o-preferred', 'o-description'].forEach(id => {
       document.getElementById(id).value = '';
     });
     document.getElementById('case-id-display').textContent = '';
-    document.getElementById('form-view').style.display = 'block';
-    document.getElementById('success-view').style.display = 'none';
+    syncMarket = null;
+    chosenError = null;
+    show('view-type');
   }
+
+  // ---------- Build option lists ----------
+  document.querySelectorAll('[data-timeline]').forEach(el => {
+    el.innerHTML = radioGroupHtml('timeline-' + el.dataset.timeline, TIMELINE);
+  });
+  document.querySelectorAll('.timeline-hint').forEach(el => { el.innerHTML = TIMELINE_HINT; });
+  document.getElementById('issue-type-group').innerHTML = radioGroupHtml('issue-type', ISSUE_TYPES);
 </script>
 </body>
 </html>
